@@ -1,0 +1,11 @@
+[package]
+name = "feedback"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+dualsense = { path = "../dualsense" }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+toml = "0.8"

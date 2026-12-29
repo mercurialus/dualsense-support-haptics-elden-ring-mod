@@ -1,0 +1,9 @@
+[package]
+name = "tester"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+dualsense = { path = "../dualsense" }
+feedback = { path = "../feedback" }
+haptics = { path = "../haptics" }

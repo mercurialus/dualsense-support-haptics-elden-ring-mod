@@ -1,0 +1,8 @@
+[package]
+name = "haptics"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+cpal = "0.18.2"
+feedback = { path = "../feedback" }

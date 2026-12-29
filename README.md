@@ -1,0 +1,56 @@
+# Elden Ring DualSense
+
+Adaptive triggers, detailed haptics and a health light bar for the DualSense.
+Bluetooth gets plain rumble instead of detailed haptics, and is untested. Offline play only.
+
+This is a companion app that runs beside the game. It opens the game read-only:
+nothing is injected, and no game files, memory or saves are changed.
+
+It also shows the DualSense to the game as an Xbox controller. The game would
+otherwise mistake L2/R2 for the right stick, which spins the camera. This needs
+ViGEmBus and HidHide. While the app runs, the real DualSense is hidden from
+programs not on HidHide's allowed list; it is unhidden when the app closes.
+
+## Use
+
+1. Close DS4Windows, DSX and Steam Input for this controller.
+2. Connect the DualSense, then run `dist\er_dualsense.exe`. It starts the game
+   for you (`game_path` in the settings). Leave its window open.
+3. Load a character. The window shows your live state.
+4. In the game's options, turn Vibration up; the app passes it on.
+
+Sliders in the window apply at once and are saved to `dist\er_dualsense.toml`.
+The test buttons work without the game. Close the window to stop.
+
+If the camera spins, the game started before the app: unplug the controller,
+wait a few seconds and plug it back in.
+
+If the app is killed and other programs can't see the controller, run the app
+again and close its window, or remove the device in HidHide's Devices tab.
+
+Buttons: Cross = A, Circle = B, Square = X, Triangle = Y, Options = Start,
+Create or touchpad click = Back.
+
+## Status
+
+Reading the game works on executable version 2.2.0.0. Attack effects were
+worked out from recordings of a curved greatsword; other weapons may differ.
+
+## Build and test
+
+    $env:ER_EXE = "C:\Games\ELDEN RING\Game\eldenring.exe"   # optional extra check
+    cargo test
+    cargo build --release
+    target\release\tester.exe            # step through the trigger effects
+    target\release\tester.exe --measure  # play haptics, measure with the motion sensor
+
+Then copy `target\release\er_dualsense.exe` and `er_dualsense.toml` to `dist`.
+
+## Layout
+
+- `crates/dualsense`: controller protocol
+- `crates/feedback`: which effect plays when; tune the feel here
+- `crates/haptics`: haptic waveforms (`synth.rs`), played as USB audio
+- `crates/app`: settings window (`window.rs`), main loop (`drive.rs`), reads the game (`game.rs`), virtual controller (`pad.rs`),
+  hiding the real one (`hide.rs`)
+- `crates/tester`: effect demo

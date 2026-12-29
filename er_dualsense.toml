@@ -1,0 +1,5 @@
+# Change these in the app's window. Strengths go from 0.0 (off) to 2.0.
+trigger_strength = 1.0
+rumble_strength = 1.0
+virtual_pad = true
+game_path = 'C:\Games\ELDEN RING\Game\eldenring.exe'

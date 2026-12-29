@@ -1,0 +1,19 @@
+[package]
+name = "er_dualsense"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+dualsense = { path = "../dualsense" }
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "default_fonts"] }
+feedback = { path = "../feedback" }
+haptics = { path = "../haptics" }
+toml = "0.8"
+vigem-client = { version = "0.1.4", features = ["unstable_xtarget_notification"] }
+windows = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Threading",
+] }

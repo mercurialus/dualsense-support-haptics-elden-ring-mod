@@ -1,0 +1,7 @@
+[package]
+name = "dualsense"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+hidapi = { version = "2.6", default-features = false, features = ["windows-native"] }
