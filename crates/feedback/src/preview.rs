@@ -11,6 +11,8 @@ pub enum Preview {
     LowHealth,
     Running,
     Riding,
+    /// Health falling in steps and coming back, to see the light bar.
+    Health,
     /// Just holding a weapon, to feel the triggers.
     Hold(Held),
 }
@@ -52,6 +54,16 @@ impl Preview {
                 s.animation = 2_020_110;
                 s.animation_time = t % 0.8;
                 length = 3.0;
+            }
+            Self::Health => {
+                s.hp = match t {
+                    ..1.0 => 1000,
+                    1.0..3.0 => 600,
+                    3.0..5.0 => 300,
+                    5.0..7.0 => 50,
+                    _ => 1000,
+                };
+                length = 9.5;
             }
             // A gallop, a double jump, and on again.
             Self::Riding => {

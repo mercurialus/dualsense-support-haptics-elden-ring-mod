@@ -182,6 +182,8 @@ pub struct Engine {
     last: Option<Snapshot>,
     pulses: Vec<Pulse>,
     heartbeat: f32,
+    /// Health as shown on the light bar, which follows the real value smoothly.
+    shown_health: Option<f32>,
     since_strike: f32,
     /// Whether the current animation has already struck.
     struck: bool,
@@ -196,6 +198,8 @@ pub struct Engine {
 /// Smallest one-tick stamina loss treated as an action. Sprinting drains less.
 const ACTION_STAMINA: i32 = 4;
 const LOW_HEALTH: f32 = 0.25;
+/// The light bar covers most of a change in health in about twice this, in seconds.
+const LIGHT_FADE: f32 = 0.4;
 
 impl Engine {
     pub fn new(config: Config) -> Self {
@@ -204,6 +208,7 @@ impl Engine {
             last: None,
             pulses: Vec::new(),
             heartbeat: 0.0,
+            shown_health: None,
             since_strike: 1.0,
             struck: false,
             since_move: 1.0,
@@ -236,6 +241,7 @@ impl Engine {
         self.charging = 0.0;
         let Some(now) = now else {
             self.last = None;
+            self.shown_health = None;
             self.hooves.stop();
             self.pulses.clear();
             return Output::default();
@@ -265,6 +271,12 @@ impl Engine {
             self.heartbeat = 0.0;
         }
 
+        let shown = self.shown_health.map_or(health, |shown| {
+            let next = shown + (health - shown) * (1.0 - (-dt / LIGHT_FADE).exp());
+            if (health - next).abs() < 0.002 { health } else { next }
+        });
+        self.shown_health = Some(shown);
+
         let charge = self.charge(&now) * self.config.charge_rumble;
         self.charging = charge * self.config.rumble_strength;
         // Builds up in the motors while a heavy attack charges.
@@ -281,10 +293,7 @@ impl Engine {
             r2,
             rumble_strong: motor(strong),
             rumble_weak: motor(weak),
-            light: self
-                .config
-                .health_light
-                .then_some([((1.0 - health) * 255.0) as u8, (health * 160.0) as u8, 0]),
+            light: self.config.health_light.then(|| health_colour(shown)),
         }
     }
 
@@ -492,6 +501,14 @@ fn ratio(part: i32, whole: i32) -> f32 {
     if whole <= 0 { 0.0 } else { (part as f32 / whole as f32).clamp(0.0, 1.0) }
 }
 
+/// Green through yellow and orange to red, without dimming in between.
+fn health_colour(health: f32) -> [u8; 3] {
+    let red = (2.0 * (1.0 - health)).min(1.0);
+    let green = (2.0 * health).min(1.0);
+    // The green LED looks brighter than the red one.
+    [(red * 255.0) as u8, (green * 160.0) as u8, 0]
+}
+
 /// 0.0 for a dagger, 1.0 for the heaviest colossal weapons.
 fn heft(weight: f32) -> f32 {
     ((weight - 1.5) / 20.0).clamp(0.0, 1.0)
@@ -667,6 +684,24 @@ mod tests {
             e.tick(Some(Snapshot { animation, ..idle() }), DT);
             e.tick(Some(Snapshot { animation, striking: true, ..idle() }), DT);
             assert!(matches!(e.cues()[0].0, Cue::Strike { hand, .. } if hand == expected));
+        }
+    }
+
+    #[test]
+    fn light_bar_glides_between_colours() {
+        assert_eq!([1.0, 0.5, 0.0].map(health_colour), [[0, 160, 0], [255, 160, 0], [255, 0, 0]]);
+        let mut e = Engine::new(Config::default());
+        let mut colour = |hp, dt| e.tick(Some(Snapshot { hp, ..idle() }), dt).light.unwrap();
+        let mut last = colour(1000, DT); // starts on the right colour
+        assert_eq!(last, [0, 160, 0]);
+        for hp in [0, 1000, 500, 1000] {
+            // At the app's own rate, no step is big enough to notice.
+            for _ in 0..300 {
+                let next = colour(hp, 0.01);
+                assert!(last.iter().zip(next).all(|(a, b)| a.abs_diff(b) <= 14), "{last:?} {next:?}");
+                last = next;
+            }
+            assert_eq!(last, health_colour(hp as f32 / 1000.0));
         }
     }
 

@@ -98,7 +98,10 @@ impl Window {
 
         ui.add_space(6.0);
         ui.heading("Light bar");
-        ui.checkbox(&mut c.health_light, "Show health (green to red)");
+        ui.horizontal(|ui| {
+            ui.checkbox(&mut c.health_light, "Show health (green to red)");
+            test(ui, "Test", Preview::Health);
+        });
 
         ui.add_space(6.0);
         ui.collapsing("Advanced", |ui| {
