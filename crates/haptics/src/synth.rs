@@ -1,6 +1,6 @@
 use std::f32::consts::TAU;
 
-use feedback::{Cue, Gait, Hand};
+use feedback::{Cue, Gait, Hand, Stride};
 
 const LEFT: [f32; 2] = [1.0, 0.15];
 const RIGHT: [f32; 2] = [0.15, 1.0];
@@ -168,6 +168,30 @@ impl Synth {
                 add(voice(90.0, 55.0, length, level).on(sides));
                 add(voice(170.0, 120.0, 0.03, level * 0.6).noise(0.8).on(sides));
             }
+            Cue::Hoof { left, stride } => {
+                let (level, length) = match stride {
+                    Stride::Walk => (0.2, 0.07),
+                    Stride::Canter => (0.32, 0.07),
+                    Stride::Gallop => (0.4, 0.065),
+                    Stride::Sprint => (0.5, 0.065),
+                };
+                let sides = if left { LEFT } else { RIGHT };
+                // A dull thump with the clop of the hoof on top.
+                add(voice(75.0, 42.0, length, level).attack(0.002).on(sides));
+                add(voice(190.0, 140.0, 0.025, level * 0.6).noise(0.4).attack(0.001).on(sides));
+            }
+            Cue::MountJump { second: false } => add(voice(45.0, 95.0, 0.16, 0.5)),
+            Cue::MountJump { second: true } => {
+                // Lighter and airier: he springs off nothing.
+                add(voice(80.0, 170.0, 0.2, 0.4));
+                add(voice(120.0, 200.0, 0.25, 0.3).noise(0.9).attack(0.05));
+            }
+            Cue::MountLand => {
+                // Front hooves, then hind.
+                add(voice(80.0, 38.0, 0.18, 0.7).attack(0.002));
+                add(voice(170.0, 90.0, 0.06, 0.4).noise(0.7));
+                add(voice(65.0, 35.0, 0.2, 0.6).after(0.09));
+            }
             Cue::Jump => add(voice(60.0, 110.0, 0.1, 0.25)),
             Cue::Land => {
                 add(voice(85.0, 42.0, 0.14, 0.5));
@@ -231,6 +255,8 @@ mod tests {
             Cue::Strike { heft: 0.0, heavy: false, hand: Hand::Right }, Cue::Slam { heft: 0.5, heavy: true },
             Cue::Bounce, Cue::Skill, Cue::Exert { heft: 0.3 }, Cue::Hurt { lost: 0.9 }, Cue::Sting, Cue::Death,
             Cue::Roll, Cue::Heartbeat, step(Gait::Walk), step(Gait::Run), step(Gait::Sprint), Cue::Jump, Cue::Land,
+            Cue::Hoof { left: true, stride: Stride::Walk }, Cue::Hoof { left: true, stride: Stride::Sprint },
+            Cue::MountJump { second: false }, Cue::MountJump { second: true }, Cue::MountLand,
         ] {
             let mut s = Synth::new(RATE as f32);
             s.play(cue, 1.0);

@@ -1,15 +1,23 @@
 //! Hides the real DualSense from other programs while we run, using HidHide.
 //! Without this the game also reads it as a generic gamepad and mistakes the
 //! triggers for the right stick, which spins the camera.
+use std::io;
 use std::os::windows::process::CommandExt;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
+use std::thread::sleep;
+use std::time::Duration;
 
 const CLI: &str = r"C:\Program Files\Nefarius Software Solutions\HidHide\x64\HidHideCLI.exe";
 
-/// The devices we have hidden. Unhides them when dropped.
+/// First argument that makes this program act as the unhide helper.
+pub const GUARD: &str = "--unhide-on-exit";
+const NO_WINDOW: u32 = 0x0800_0000;
+
+/// The devices we have hidden, each with the helper that will unhide it when
+/// this is dropped or the app ends in any other way.
 #[derive(Default)]
-pub struct Hidden(Vec<String>);
+pub struct Hidden(Vec<(String, Child)>);
 
 impl Hidden {
     /// Hides every connected DualSense from all programs except registered
@@ -22,9 +30,10 @@ impl Hidden {
         let me = std::env::current_exe().map_err(|e| e.to_string())?;
         cli(&["--app-reg", &me.to_string_lossy()])?;
         for device in dualsense_paths(&cli(&["--dev-gaming"])?) {
-            if !self.0.contains(&device) {
+            if !self.0.iter().any(|(hidden, _)| *hidden == device) {
+                let guard = guard(&device)?;
+                self.0.push((device.clone(), guard));
                 cli(&["--dev-hide", &device])?;
-                self.0.push(device);
             }
         }
         cli(&["--cloak-on"])?;
@@ -34,11 +43,33 @@ impl Hidden {
 
 impl Drop for Hidden {
     fn drop(&mut self) {
-        for device in &self.0 {
-            if let Err(e) = cli(&["--dev-unhide", device]) {
-                eprintln!("Couldn't unhide the controller: {e}");
-            }
+        for (_, guard) in &mut self.0 {
+            drop(guard.stdin.take());
+            let _ = guard.wait();
         }
+    }
+}
+
+/// Starts another copy of this program that unhides `device` once we end.
+fn guard(device: &str) -> Result<Child, String> {
+    let me = std::env::current_exe().map_err(|e| e.to_string())?;
+    Command::new(me)
+        .args([GUARD, device])
+        .stdin(Stdio::piped())
+        .creation_flags(NO_WINDOW)
+        .spawn()
+        .map_err(|e| format!("couldn't start the unhide helper: {e}"))
+}
+
+/// The helper's side. Its input closes when the app ends, even if it crashes
+/// or is killed, so the controller can't be left hidden.
+pub fn run_guard(device: &str) {
+    let _ = io::copy(&mut io::stdin(), &mut io::sink());
+    for _ in 0..5 {
+        if cli(&["--dev-unhide", device]).is_ok() {
+            return;
+        }
+        sleep(Duration::from_millis(500));
     }
 }
 
@@ -46,7 +77,7 @@ fn cli(args: &[&str]) -> Result<String, String> {
     let output = Command::new(CLI)
         .args(args)
         .stdin(Stdio::null())
-        .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+        .creation_flags(NO_WINDOW)
         .output()
         .map_err(|e| e.to_string())?;
     if output.status.success() {

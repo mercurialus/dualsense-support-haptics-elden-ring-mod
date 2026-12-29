@@ -24,6 +24,12 @@ use shared::{CONFIG, PAD_READY, QUIT, START_GAME, lock, log};
 const GAME: &str = "eldenring.exe";
 
 fn main() -> eframe::Result {
+    let mut args = std::env::args().skip(1);
+    if args.next().as_deref() == Some(hide::GUARD) {
+        hide::run_guard(&args.next().unwrap_or_default());
+        return Ok(());
+    }
+
     let exe = std::env::current_exe().unwrap_or_default();
     // Two copies would fight over the controller. The lock ends with us.
     let instance = File::create(exe.with_extension("lock"));

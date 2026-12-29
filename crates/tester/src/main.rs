@@ -1,7 +1,7 @@
 //! Try each effect without the game. `tester --check` only tests the connection;
 //! `tester --measure` plays the haptics and measures them with the motion sensor.
 use dualsense::{Controller, Output, Reader, Trigger};
-use feedback::{Cue, Gait, Hand};
+use feedback::{Cue, Gait, Hand, Stride};
 use haptics::Actuators;
 use std::{io, thread::sleep, time::{Duration, Instant}};
 
@@ -83,6 +83,10 @@ fn measure() -> Result<(), Box<dyn std::error::Error>> {
         ("run step", Cue::Step { left: true, gait: Gait::Run }),
         ("jump", Cue::Jump),
         ("land", Cue::Land),
+        ("gallop hoof", Cue::Hoof { left: true, stride: Stride::Gallop }),
+        ("mount jump", Cue::MountJump { second: false }),
+        ("mount 2nd jump", Cue::MountJump { second: true }),
+        ("mount land", Cue::MountLand),
     ] {
         actuators.play(&[(cue, 1.0)]);
         println!("{name:<14}{:>7.0}", shake(&reader, window)?);

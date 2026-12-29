@@ -83,6 +83,7 @@ impl Window {
             ("Taking damage", &mut c.damage_rumble, &[("Test", Preview::Hurt)]),
             ("Rolling", &mut c.roll_rumble, &[("Test", Preview::Roll)]),
             ("Footsteps and jumps", &mut c.movement_rumble, &[("Test", Preview::Running)]),
+            ("Riding Torrent", &mut c.mount_rumble, &[("Test", Preview::Riding)]),
             ("Low-health heartbeat", &mut c.heartbeat_rumble, &[("Test", Preview::LowHealth)]),
         ] {
             ui.horizontal(|ui| {

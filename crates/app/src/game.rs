@@ -136,11 +136,8 @@ impl<M: Memory> Game<M> {
         let dodging = flags & 0b10 != 0;
         // Raised together as an attack comes through: knockback and parryable.
         let striking = flags & (0b11 << 9) != 0;
-        // The newest entry in a ring of ten.
-        let time_act = m.pointer(modules + 0x18)?;
-        let newest = time_act + 0x20 + 16 * u64::from(m.u32(time_act + 0xC4)? % 10);
-        let (animation, animation_time) =
-            (m.i32(newest)?, f32::from_le_bytes(m.bytes(newest + 4)?));
+        let (animation, animation_time) = current_animation(m, modules)?;
+        let mount = mount_animation(m, modules);
         let arm_style = m.u32(asm + 0x08)?;
         let (left_slot, right_slot) = (m.u32(asm + 0x0C)?, m.u32(asm + 0x10)?);
         let sane = (1..100_000).contains(&max_hp)
@@ -182,9 +179,31 @@ impl<M: Memory> Game<M> {
             _ => (held(right_id), Some(held(left_id))),
         };
         Some(Snapshot {
-            hp, max_hp, stamina, max_stamina, dodging, striking, animation, animation_time, main, off,
+            hp, max_hp, stamina, max_stamina, dodging, striking, animation, animation_time, mount,
+            main, off,
         })
     }
+}
+
+/// A character's latest animation and how many seconds into it they are.
+fn current_animation(m: &impl Memory, modules: u64) -> Option<(i32, f32)> {
+    let time_act = m.pointer(modules + 0x18)?;
+    // The newest entry in a ring of ten.
+    let newest = time_act + 0x20 + 16 * u64::from(m.u32(time_act + 0xC4)? % 10);
+    Some((m.i32(newest)?, f32::from_le_bytes(m.bytes(newest + 4)?)))
+}
+
+/// The same for the player's mount. `None` when on foot, or when the game was
+/// loaded while already riding, as it doesn't fill in the mount then.
+fn mount_animation(m: &impl Memory, modules: u64) -> Option<(i32, f32)> {
+    const RIDING: u32 = 5;
+    let ride = m.pointer(modules + 0xE8)?;
+    // The mount stays set after getting off, so check the state first.
+    if m.u32(m.pointer(ride + 0x10)? + 0x50)? != RIDING {
+        return None;
+    }
+    let mount = m.pointer(ride + 0x18)?;
+    current_animation(m, m.pointer(mount + CHR_MODULES)?)
 }
 
 /// Where each row of EquipParamWeapon is.
@@ -326,7 +345,7 @@ mod tests {
             got,
             Snapshot {
                 hp: 900, max_hp: 1000, stamina: 80, max_stamina: 100, dodging: true,
-                striking: true, animation: 40_030_000, animation_time: 0.5,
+                striking: true, animation: 40_030_000, animation_time: 0.5, mount: None,
                 main: bow, off: Some(shield),
             }
         );
@@ -334,6 +353,25 @@ mod tests {
         f.int(0x40_0008, 2);
         let got = Game::new(f, 0x1000, GLOBALS).player().unwrap();
         assert_eq!((got.main, got.off), (shield, None));
+    }
+
+    #[test]
+    fn reads_the_mount_only_while_riding() {
+        let mount = |state| {
+            let mut f = world();
+            f.ptr(0x30_00E8, 0x70_0000);
+            f.ptr(0x70_0010, 0x71_0000);
+            f.int(0x71_0050, state);
+            f.ptr(0x70_0018, 0x72_0000);
+            f.ptr(0x72_0190, 0x73_0000);
+            f.ptr(0x73_0018, 0x74_0000);
+            f.int(0x74_00C4, 0);
+            f.int(0x74_0020, 2200);
+            f.put(0x74_0024, &0.25f32.to_le_bytes());
+            Game::new(f, 0x1000, GLOBALS).player().unwrap().mount
+        };
+        assert_eq!(mount(5), Some((2200, 0.25)));
+        assert_eq!(mount(0), None);
     }
 
     #[test]

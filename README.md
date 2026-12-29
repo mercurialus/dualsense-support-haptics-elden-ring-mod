@@ -33,7 +33,9 @@ Create or touchpad click = Back.
 
 ## Status
 
-Reading the game works on executable version 2.2.0.0. Attack effects were
+Reading the game works on executable version 2.2.0.0. Riding effects use
+Torrent's own animations; his hoofbeat timing within a stride is estimated.
+Attack effects were
 worked out from recordings of a curved greatsword; other weapons may differ.
 
 ## Build and test

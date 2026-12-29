@@ -1,3 +1,5 @@
+use crate::Stride;
+
 /// Something to be felt. Rendered in detail by the `haptics` crate.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Cue {
@@ -21,6 +23,10 @@ pub enum Cue {
     Step { left: bool, gait: Gait },
     Jump,
     Land,
+    /// One of the mount's hooves.
+    Hoof { left: bool, stride: Stride },
+    MountJump { second: bool },
+    MountLand,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

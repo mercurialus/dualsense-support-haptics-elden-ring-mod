@@ -10,6 +10,7 @@ pub enum Preview {
     Roll,
     LowHealth,
     Running,
+    Riding,
     /// Just holding a weapon, to feel the triggers.
     Hold(Held),
 }
@@ -26,6 +27,7 @@ impl Preview {
             striking: false,
             animation: 0,
             animation_time: t,
+            mount: None,
             main: Held { weapon: Weapon::Melee, weight: 10.0 },
             off: None,
         };
@@ -50,6 +52,16 @@ impl Preview {
                 s.animation = 2_020_110;
                 s.animation_time = t % 0.8;
                 length = 3.0;
+            }
+            // A gallop, a double jump, and on again.
+            Self::Riding => {
+                (s.animation, s.animation_time) = match t {
+                    1.5..1.9 => (2_122_020, t - 1.5),
+                    1.9..2.5 => (2_122_021, t - 1.9),
+                    2.5..2.9 => (2_122_115, t - 2.5),
+                    _ => (2_120_200, t % 0.5),
+                };
+                length = 4.5;
             }
             Self::Hold(held) => {
                 s.main = held;
