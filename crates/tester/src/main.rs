@@ -18,6 +18,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     if std::env::args().any(|a| a == "--measure") {
+        measure_input()?;
+        measure_rumble(&mut pad)?;
+        if pad.is_bluetooth() {
+            return Ok(());
+        }
         return measure();
     }
 
@@ -54,12 +59,62 @@ fn shake(reader: &Reader, time: Duration) -> Result<f64, Box<dyn std::error::Err
             samples.push(input.accel.map(f64::from));
         }
     }
+    Ok(spread(&samples))
+}
+
+fn spread(samples: &[[f64; 3]]) -> f64 {
     let n = samples.len().max(1) as f64;
     let variance = (0..3).map(|axis| {
         let mean = samples.iter().map(|s| s[axis]).sum::<f64>() / n;
         samples.iter().map(|s| (s[axis] - mean).powi(2)).sum::<f64>() / n
     });
-    Ok(variance.sum::<f64>().sqrt())
+    variance.sum::<f64>().sqrt()
+}
+
+/// How often input arrives, and the longest wait.
+fn measure_input() -> Result<(), Box<dyn std::error::Error>> {
+    let reader = Reader::open()?.ok_or("no DualSense")?;
+    let (start, mut last) = (Instant::now(), Instant::now());
+    let mut gaps = Vec::new();
+    while start.elapsed() < Duration::from_secs(8) {
+        if reader.read(500)?.is_some() {
+            gaps.push(last.elapsed().as_secs_f64() * 1000.0);
+            last = Instant::now();
+        }
+    }
+    gaps.sort_by(f64::total_cmp);
+    let at = |part: f64| gaps.get((gaps.len() as f64 * part) as usize).or(gaps.last()).copied().unwrap_or(f64::NAN);
+    println!(
+        "input: {:.0} per second; gaps in ms: median {:.1}, 99% {:.1}, 99.9% {:.1}, longest {:.1}",
+        gaps.len() as f64 / 8.0, at(0.5), at(0.99), at(0.999), at(1.0)
+    );
+    Ok(())
+}
+
+/// Plain rumble, sent as often as the app would during a fading effect.
+fn measure_rumble(pad: &mut Controller) -> Result<(), Box<dyn std::error::Error>> {
+    let reader = Reader::open()?.ok_or("no DualSense")?;
+    println!("{:<14}{:>7.0}", "at rest", shake(&reader, Duration::from_millis(400))?);
+    for (name, strong, weak) in [("strong motor", 200u8, 0u8), ("weak motor", 0, 200)] {
+        let (mut slowest, mut samples) = (Duration::ZERO, Vec::new());
+        for i in 0..60u8 {
+            let change = |v: u8| if v == 0 { 0 } else { v + i % 2 };
+            let sent = Instant::now();
+            pad.send(&Output { rumble_strong: change(strong), rumble_weak: change(weak), ..Default::default() })?;
+            slowest = slowest.max(sent.elapsed());
+            let next = sent + Duration::from_millis(10);
+            while Instant::now() < next {
+                if let Some(input) = reader.read(5)? {
+                    samples.push(input.accel.map(f64::from));
+                }
+            }
+        }
+        println!("{name:<14}{:>7.0}   slowest send {:.1} ms", spread(&samples), slowest.as_secs_f64() * 1000.0);
+        pad.send(&Output::default())?;
+        sleep(Duration::from_millis(500));
+    }
+    println!("{:<14}{:>7.0}", "at rest again", shake(&reader, Duration::from_millis(400))?);
+    Ok(())
 }
 
 fn measure() -> Result<(), Box<dyn std::error::Error>> {

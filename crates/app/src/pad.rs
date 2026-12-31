@@ -54,12 +54,21 @@ pub fn run(quit: &AtomicBool, ready: &AtomicBool) {
             }
             Err(e) => log(format!("DualSense connected, but not hidden ({e}). The camera may spin.")),
         }
+        let mut silent = 0;
         while !quit.load(Ordering::Relaxed) {
-            match reader.read(100) {
+            match reader.read(50) {
                 Ok(Some(input)) => {
+                    silent = 0;
                     let _ = xbox.update(&to_xbox(&input));
                 }
-                Ok(None) => {}
+                // It reports constantly, so silence means the Bluetooth signal
+                // dropped. Let go of everything rather than keep running.
+                Ok(None) => {
+                    silent += 1;
+                    if silent == 4 {
+                        let _ = xbox.update(&XGamepad::default());
+                    }
+                }
                 Err(_) => break,
             }
         }

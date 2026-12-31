@@ -37,6 +37,10 @@ pub fn run() {
 
         if controller.is_none() && now >= next_controller {
             controller = Controller::open().ok().flatten();
+            // Over Bluetooth, the first report switches it to full, constant input.
+            if controller.as_mut().is_some_and(|c| c.send(&Output::default()).is_err()) {
+                controller = None;
+            }
             next_controller = now + RETRY;
             sent = Output::default();
         }
