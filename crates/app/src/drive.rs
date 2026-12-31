@@ -1,6 +1,7 @@
 //! Background loop: follows the game and drives the triggers, motors and light.
+use std::os::windows::process::CommandExt;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::atomic::Ordering;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -70,7 +71,7 @@ pub fn run() {
         }
         let ready = PAD_READY.load(Ordering::Relaxed) || !config.virtual_pad;
         if ready && START_GAME.swap(false, Ordering::Relaxed) && game.is_none() {
-            launch(&config.game_path);
+            launch(&config.game_path, config.playstation_icons);
         }
 
         let player = game.as_mut().and_then(Game::player);
@@ -155,11 +156,55 @@ fn attach() -> Result<Option<Game<Process>>, String> {
     Ok(Some(Game::new(process, base, globals)))
 }
 
-fn launch(path: &str) {
+/// The command that starts the game, through the me3 mod loader for the icons.
+fn game_command(game: &Path, me3: Option<(&Path, &Path)>) -> Command {
+    let Some((me3, profile)) = me3 else { return Command::new(game) };
+    let mut command = Command::new(me3);
+    command
+        .args(["launch", "--game", "eldenring", "--skip-steam-init", "true", "--no-mem-patch", "true"])
+        // The game crashes on start with both of these me3 extras on.
+        .args(["--show-logos", "true", "--no-boot-boost", "true", "--exe"])
+        .arg(game)
+        .arg("--profile")
+        .arg(profile)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    command
+}
+
+fn launch(path: &str, icons: bool) {
     let path = Path::new(path.trim());
     let folder = path.parent().unwrap_or(Path::new("."));
-    match Command::new(path).current_dir(folder).spawn() {
+    let here = std::env::current_exe().unwrap_or_default();
+    let (me3, profile) = (here.with_file_name("me3").join("me3.exe"), here.with_file_name("icons.me3"));
+    let found = me3.is_file() && profile.is_file();
+    if icons && !found {
+        log("PlayStation icons are off: me3 or icons.me3 is missing next to the app.".into());
+    }
+    let mut command = game_command(path, (icons && found).then_some((&me3, &profile)));
+    match command.current_dir(folder).spawn() {
         Ok(_) => log("Starting Elden Ring...".into()),
         Err(e) => log(format!("Couldn't start {}: {e}", path.display())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn starts_the_game_directly_or_through_me3() {
+        let game = Path::new(r"C:\a b\eldenring.exe");
+        let direct = game_command(game, None);
+        assert_eq!((direct.get_program(), direct.get_args().count()), (game.as_os_str(), 0));
+        let (me3, profile) = (Path::new("me3.exe"), Path::new("icons.me3"));
+        let modded = game_command(game, Some((me3, profile)));
+        let args: Vec<_> = modded.get_args().collect();
+        assert_eq!(modded.get_program(), me3);
+        assert_eq!(args[0], "launch");
+        assert!(args.windows(2).any(|w| w == ["--exe".as_ref(), game.as_os_str()]));
+        assert!(args.windows(2).any(|w| w == ["--profile".as_ref(), profile.as_os_str()]));
     }
 }

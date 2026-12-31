@@ -103,6 +103,9 @@ impl Window {
             test(ui, "Test", Preview::Health);
         });
 
+        ui.checkbox(&mut c.playstation_icons, "PlayStation button icons in the game")
+            .on_hover_text("Takes effect the next time this app starts the game. Offline play only.");
+
         ui.add_space(6.0);
         ui.collapsing("Advanced", |ui| {
             ui.label("Game to start automatically (leave empty for none):");

@@ -4,8 +4,10 @@ Adaptive triggers, detailed haptics and a health light bar for the DualSense.
 Bluetooth has everything except detailed haptics: effects use plain rumble, and
 footsteps and hoofbeats are left out. Offline play only.
 
-This is a companion app that runs beside the game. It opens the game read-only:
-nothing is injected, and no game files, memory or saves are changed.
+This is a companion app that runs beside the game. It only reads the game's
+memory, and no game files or saves are changed. The optional PlayStation button
+icons are different: they start the game through the me3 mod loader, which loads
+its own code into the game.
 
 It also shows the DualSense to the game as an Xbox controller. The game would
 otherwise mistake L2/R2 for the right stick, which spins the camera. This needs
@@ -32,6 +34,17 @@ again and close its window, or remove the device in HidHide's Devices tab.
 
 Buttons: Cross = A, Circle = B, Square = X, Triangle = Y, Options = Start,
 Create or touchpad click = Back.
+
+## PlayStation button icons
+
+1. Put the contents of `bin` from the me3 release (tested with 0.14.0,
+   https://github.com/garyttierney/me3) in `dist\me3`.
+2. Copy `icons.me3` to `dist`.
+3. Run `python tools\playstation_icons.py "<game folder>" dist\icons`. Repeat
+   this after a game update.
+
+The app then starts the game with the icons, unless you turn them off in its
+window. The controller picture in the game's settings stays an Xbox one.
 
 ## Status
 

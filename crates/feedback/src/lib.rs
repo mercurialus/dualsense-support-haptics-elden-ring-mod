@@ -141,6 +141,8 @@ pub struct Config {
     /// Present the DualSense to the game as an Xbox controller, and hide the
     /// real one. Turn off when using Steam Input or DS4Windows instead.
     pub virtual_pad: bool,
+    /// Show PlayStation buttons in the game, by starting it through me3.
+    pub playstation_icons: bool,
     /// Game executable to start once the controller is ready; empty for none.
     pub game_path: String,
 }
@@ -163,6 +165,7 @@ impl Default for Config {
             game_vibration_strength: 1.0,
             health_light: true,
             virtual_pad: true,
+            playstation_icons: true,
             game_path: String::new(),
         }
     }
